@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Dumbbell, Timer as TimerIcon, Zap, Shuffle, FileText, History as HistoryIcon, Play, Brain, Sparkles } from 'lucide-react';
 import ExerciseCard from '../components/ExerciseCard';
+import SessionOptions from '../components/SessionOptions';
 import { LEVELS, getLevelConfig } from '../data/levelConfig';
 import { getResultsForLevel, getProgress, getSettings, saveSettings } from '../utils/storage';
 import { formatTime } from '../utils/scoring';
-
-const ROW_OPTIONS = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+import { getPracticeSettings, savePracticeSettings, type PracticeSettings } from '../utils/practiceSettings';
 
 export default function LevelHome() {
   const { levelId } = useParams();
@@ -17,11 +17,16 @@ export default function LevelHome() {
   const config = getLevelConfig(safeLevelId);
   const results = useMemo(() => getResultsForLevel(safeLevelId), [safeLevelId]);
   const progress = useMemo(() => getProgress().find((p) => p.level === safeLevelId), [safeLevelId]);
-  const [rowsOverride, setRowsOverride] = useState(() => getSettings().rowsOverride);
+  const [practice, setPractice] = useState<PracticeSettings>(() => getPracticeSettings());
 
-  const selectRows = (n: number) => {
-    setRowsOverride(n);
-    saveSettings({ ...getSettings(), rowsOverride: n });
+  const changePractice = (next: PracticeSettings) => {
+    setPractice(next);
+    savePracticeSettings(next);
+    // The practice screens still read the older single "rows per question"
+    // setting until they are switched over to these options, so keep it in step.
+    if (next.rows !== practice.rows) {
+      saveSettings({ ...getSettings(), rowsOverride: next.rows });
+    }
   };
 
   if (!isValidLevel) {
@@ -51,26 +56,7 @@ export default function LevelHome() {
         </div>
       </div>
 
-      <div className="card p-4">
-        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
-          Rows per question (numbers to add/subtract) — applies to every mode below
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {ROW_OPTIONS.map((n) => (
-            <button
-              key={n}
-              onClick={() => selectRows(n)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border-2 ${
-                rowsOverride === n
-                  ? 'border-brand-600 bg-brand-50 text-brand-700 dark:bg-brand-500/10'
-                  : 'border-slate-200 dark:border-navy-700 text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {n === 0 ? 'Level Default' : n}
-            </button>
-          ))}
-        </div>
-      </div>
+      <SessionOptions value={practice} onChange={changePractice} />
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <ExerciseCard
