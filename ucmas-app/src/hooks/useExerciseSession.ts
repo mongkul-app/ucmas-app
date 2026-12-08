@@ -3,7 +3,7 @@ import { generateQuestionSet } from '../utils/questionGenerator';
 import { calculateAccuracy, calculateScore } from '../utils/scoring';
 import { getStudent, saveResult, unlockAchievement } from '../utils/storage';
 import type { LevelConfig } from '../data/levelConfig';
-import type { ExerciseMode, Question, QuestionAttempt } from '../types/exercise';
+import type { ExerciseMode, Operation, Question, QuestionAttempt } from '../types/exercise';
 
 export type SessionPhase = 'running' | 'finished';
 
@@ -13,6 +13,7 @@ interface UseExerciseSessionOptions {
   questionCount?: number;
   timeLimitSec?: number | null; // null = untimed (Practice mode)
   operationsOverride?: number; // fixes rows-1 per question, overriding the level's own range
+  allowedOpsOverride?: Operation[]; // which operations (+ - × ÷) questions may use; omit for the level's own behavior
 }
 
 export interface SessionResultSummary {
@@ -28,11 +29,36 @@ export interface SessionResultSummary {
 
 const STORAGE_KEY_PREFIX = 'ucmas_session_';
 
-export function useExerciseSession({ config, mode, questionCount, timeLimitSec, operationsOverride }: UseExerciseSessionOptions) {
+/**
+ * Key under which an in-progress session is kept so a refresh can resume it.
+ * It includes every choice that changes which questions get generated: an
+ * abandoned session saved with different options must never be resumed in
+ * place of fresh questions for the options the student has now.
+ */
+export function buildSessionKey(
+  config: LevelConfig,
+  mode: ExerciseMode,
+  count: number,
+  operationsOverride?: number,
+  allowedOpsOverride?: Operation[]
+): string {
+  const rows = operationsOverride ?? 'default';
+  const ops = allowedOpsOverride && allowedOpsOverride.length > 0 ? allowedOpsOverride.join('') : 'default';
+  return `${STORAGE_KEY_PREFIX}${config.id}_${mode}_n${count}_r${rows}_o${ops}_m${config.maxNumber}-${config.maxOperations}`;
+}
+
+export function useExerciseSession({
+  config,
+  mode,
+  questionCount,
+  timeLimitSec,
+  operationsOverride,
+  allowedOpsOverride,
+}: UseExerciseSessionOptions) {
   const count = questionCount ?? config.questionCount;
   const limit = timeLimitSec === undefined ? config.defaultTimeLimitSec : timeLimitSec;
 
-  const sessionKey = `${STORAGE_KEY_PREFIX}${config.id}_${mode}`;
+  const sessionKey = buildSessionKey(config, mode, count, operationsOverride, allowedOpsOverride);
 
   const [questions] = useState<Question[]>(() => {
     // Try to recover an in-progress session (e.g. after an accidental refresh).
@@ -45,7 +71,7 @@ export function useExerciseSession({ config, mode, questionCount, timeLimitSec, 
     } catch {
       /* ignore */
     }
-    return generateQuestionSet(config, count, operationsOverride);
+    return generateQuestionSet(config, count, operationsOverride, allowedOpsOverride);
   });
 
   const [currentIndex, setCurrentIndex] = useState(0);
