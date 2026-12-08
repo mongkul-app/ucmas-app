@@ -4,6 +4,7 @@ import { X, Pause, Play, Eye } from 'lucide-react';
 import { LEVELS, getLevelConfig } from '../data/levelConfig';
 import { useExerciseSession } from '../hooks/useExerciseSession';
 import { getSettings } from '../utils/storage';
+import { buildGenerationParams, getPracticeSettings, resolveModeSettings } from '../utils/practiceSettings';
 import QuestionDisplay from '../components/QuestionDisplay';
 import NumericKeypad from '../components/NumericKeypad';
 import Timer from '../components/Timer';
@@ -30,27 +31,25 @@ export default function Practice({ mode }: PracticeProps) {
   const isValidLevel = !!levelId && LEVELS.some((l) => l.id === levelId);
   const safeLevelId = isValidLevel ? (levelId as string) : LEVELS[0].id;
 
-  const config = getLevelConfig(safeLevelId);
+  const level = getLevelConfig(safeLevelId);
+  const practice = getPracticeSettings();
+  const generation = buildGenerationParams(practice, level);
+  // The level's own config with the difficulty chosen on the level page applied.
+  const config = generation.config;
 
-  let questionCount = config.questionCount;
-  let timeLimitSec: number | null = config.defaultTimeLimitSec;
+  // Each mode's own default, unless a count / time was chosen on the level page.
+  const { questionCount, timeLimitSec } = resolveModeSettings(mode, level, practice);
   let presentation: 'static' | 'sequential' = 'sequential';
 
-  if (mode === 'practice') {
-    timeLimitSec = null;
-  } else if (mode === 'speed-training') {
-    questionCount = Math.max(5, Math.round(config.questionCount * 0.6));
-    timeLimitSec = Math.max(60, Math.round(config.defaultTimeLimitSec * 0.5));
-  } else if (mode === 'random-challenge') {
-    timeLimitSec = config.defaultTimeLimitSec;
-  } else if (mode === 'mental-arithmetic') {
-    questionCount = Math.max(5, Math.round(config.questionCount * 0.5));
-    timeLimitSec = null;
-  }
-
   const settings = getSettings();
-  const operationsOverride = settings.rowsOverride > 0 ? settings.rowsOverride - 1 : undefined;
-  const session = useExerciseSession({ config, mode, questionCount, timeLimitSec, operationsOverride });
+  const session = useExerciseSession({
+    config,
+    mode,
+    questionCount,
+    timeLimitSec,
+    operationsOverride: generation.operationsOverride,
+    allowedOpsOverride: generation.allowedOps,
+  });
   const speedMultiplier = settings.presentationSpeedMultiplier;
   const [answerStr, setAnswerStr] = useState('');
   const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
