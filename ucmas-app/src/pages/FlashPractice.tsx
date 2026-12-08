@@ -4,6 +4,7 @@ import { X, Eye, ArrowRight, Flag } from 'lucide-react';
 import { LEVELS, getLevelConfig } from '../data/levelConfig';
 import { generateQuestionSet } from '../utils/questionGenerator';
 import { getSettings } from '../utils/storage';
+import { buildGenerationParams, getPracticeSettings, resolveModeSettings } from '../utils/practiceSettings';
 import QuestionDisplay from '../components/QuestionDisplay';
 
 /**
@@ -18,14 +19,18 @@ export default function FlashPractice() {
   const navigate = useNavigate();
   const isValidLevel = !!levelId && LEVELS.some((l) => l.id === levelId);
   const safeLevelId = isValidLevel ? (levelId as string) : LEVELS[0].id;
-  const config = getLevelConfig(safeLevelId);
+  const level = getLevelConfig(safeLevelId);
   const settings = getSettings();
-  const operationsOverride = settings.rowsOverride > 0 ? settings.rowsOverride - 1 : undefined;
+  const practice = getPracticeSettings();
+  const generation = buildGenerationParams(practice, level);
+  // The level's own config with the difficulty chosen on the level page applied.
+  const config = generation.config;
+  const { questionCount } = resolveModeSettings('flash', level, practice);
 
   const questions = useMemo(
-    () => generateQuestionSet(config, config.questionCount, operationsOverride),
+    () => generateQuestionSet(config, questionCount, generation.operationsOverride, generation.allowedOps),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [safeLevelId, settings.rowsOverride]
+    [safeLevelId, practice.opType, practice.rows, practice.questionCount, practice.difficulty]
   );
 
   const [index, setIndex] = useState(0);
