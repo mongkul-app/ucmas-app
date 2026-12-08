@@ -6,7 +6,12 @@ import SessionOptions from '../components/SessionOptions';
 import { LEVELS, getLevelConfig } from '../data/levelConfig';
 import { getResultsForLevel, getProgress, getSettings, saveSettings } from '../utils/storage';
 import { formatTime } from '../utils/scoring';
-import { getPracticeSettings, savePracticeSettings, type PracticeSettings } from '../utils/practiceSettings';
+import {
+  getPracticeSettings,
+  resolveModeSettings,
+  savePracticeSettings,
+  type PracticeSettings,
+} from '../utils/practiceSettings';
 
 export default function LevelHome() {
   const { levelId } = useParams();
@@ -18,6 +23,15 @@ export default function LevelHome() {
   const results = useMemo(() => getResultsForLevel(safeLevelId), [safeLevelId]);
   const progress = useMemo(() => getProgress().find((p) => p.level === safeLevelId), [safeLevelId]);
   const [practice, setPractice] = useState<PracticeSettings>(() => getPracticeSettings());
+
+  // What each mode will really use, given the options chosen above.
+  const modeSettings = (mode: Parameters<typeof resolveModeSettings>[0]) => resolveModeSettings(mode, config, practice);
+  const practiceMode = modeSettings('practice');
+  const timedMode = modeSettings('timed-test');
+  const speedMode = modeSettings('speed-training');
+  const randomMode = modeSettings('random-challenge');
+  const mentalMode = modeSettings('mental-arithmetic');
+  const flashMode = modeSettings('flash');
 
   const changePractice = (next: PracticeSettings) => {
     setPractice(next);
@@ -63,42 +77,42 @@ export default function LevelHome() {
           icon={Dumbbell}
           title="Practice"
           description="Untimed, question-by-question practice at your own pace."
-          meta={`${config.questionCount} Questions · Untimed`}
+          meta={`${practiceMode.questionCount} Questions · Untimed`}
           onClick={() => navigate(`/level/${safeLevelId}/practice`)}
         />
         <ExerciseCard
           icon={TimerIcon}
           title="Timed Test"
           description="Official UCMAS-style timed test with auto-submit."
-          meta={`${config.questionCount} Questions · ${formatTime(config.defaultTimeLimitSec)}`}
+          meta={`${timedMode.questionCount} Questions · ${formatTime(timedMode.timeLimitSec ?? 0)}`}
           onClick={() => navigate(`/level/${safeLevelId}/timed-test`)}
         />
         <ExerciseCard
           icon={Zap}
           title="Speed Training"
           description="Shorter set, tighter time limit — build raw speed."
-          meta={`${Math.max(5, Math.round(config.questionCount * 0.6))} Questions · Fast`}
+          meta={`${speedMode.questionCount} Questions · Fast · ${formatTime(speedMode.timeLimitSec ?? 0)}`}
           onClick={() => navigate(`/level/${safeLevelId}/speed-training`)}
         />
         <ExerciseCard
           icon={Shuffle}
           title="Random Challenge"
           description="A shuffled, unpredictable mix to test readiness."
-          meta={`${config.questionCount} Questions · Mixed`}
+          meta={`${randomMode.questionCount} Questions · Mixed · ${formatTime(randomMode.timeLimitSec ?? 0)}`}
           onClick={() => navigate(`/level/${safeLevelId}/random-challenge`)}
         />
         <ExerciseCard
           icon={Brain}
           title="Mental Arithmetic"
           description="Numbers appear one at a time, then a keypad to answer."
-          meta={`${Math.max(5, Math.round(config.questionCount * 0.5))} Questions · Sequential`}
+          meta={`${mentalMode.questionCount} Questions · Sequential`}
           onClick={() => navigate(`/level/${safeLevelId}/mental-arithmetic`)}
         />
         <ExerciseCard
           icon={Sparkles}
           title="Flash Practice"
           description="Full-screen flash cards, no typing — work it out on paper or abacus, then self-check."
-          meta={`${config.questionCount} Cards · No input`}
+          meta={`${flashMode.questionCount} Cards · No input`}
           onClick={() => navigate(`/level/${safeLevelId}/flash`)}
         />
         <ExerciseCard
@@ -151,7 +165,7 @@ export default function LevelHome() {
             <p className="text-xs uppercase tracking-wide font-semibold text-brand-100">Recommended Exercise</p>
             <p className="text-xl font-extrabold mt-1">{config.name}</p>
             <p className="text-sm text-brand-100">Addition / Subtraction</p>
-            <p className="text-sm text-brand-100 mt-2">{config.questionCount} Questions · {formatTime(config.defaultTimeLimitSec)}</p>
+            <p className="text-sm text-brand-100 mt-2">{timedMode.questionCount} Questions · {formatTime(timedMode.timeLimitSec ?? 0)}</p>
           </div>
           <button onClick={() => navigate(`/level/${safeLevelId}/timed-test`)} className="btn bg-white text-brand-700 hover:bg-brand-50 mt-4 self-start">
             <Play size={16} />
