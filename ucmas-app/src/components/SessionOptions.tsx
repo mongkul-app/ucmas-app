@@ -112,7 +112,7 @@ export default function SessionOptions({ value, onChange }: SessionOptionsProps)
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-        Time applies to Timed Test and Speed Training; the other modes are untimed.
+        Time applies to Timed Test, Speed Training and Random Challenge; Practice, Mental Arithmetic and Flash are untimed.
         {opType.ops && (
           <>
             {' '}
