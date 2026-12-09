@@ -1,4 +1,4 @@
-import type { Operation } from '../types/exercise';
+import type { ExerciseMode, Operation } from '../types/exercise';
 import type { LevelConfig } from '../data/levelConfig';
 
 /**
@@ -144,4 +144,43 @@ export function resolveQuestionCount(settings: PracticeSettings, fallback: numbe
 /** The chosen time limit in seconds, or `fallback` when set to "Level Default". */
 export function resolveTimeLimitSec(settings: PracticeSettings, fallback: number): number {
   return settings.timeMinutes > 0 ? settings.timeMinutes * 60 : fallback;
+}
+
+export interface ModeSettings {
+  questionCount: number;
+  /** null = the mode has no time limit */
+  timeLimitSec: number | null;
+}
+
+/**
+ * How many questions a mode uses and how long it lasts: the mode's own
+ * default for the level, unless a number of questions / a time was chosen on
+ * the level page. Practice, Mental Arithmetic and Flash have no time limit,
+ * so a chosen time never applies to them. Shared by the practice screens and
+ * the captions on the level page so the two can never disagree.
+ */
+export function resolveModeSettings(
+  mode: ExerciseMode,
+  level: LevelConfig,
+  practice: PracticeSettings
+): ModeSettings {
+  let questionCount = level.questionCount;
+  let timeLimitSec: number | null = level.defaultTimeLimitSec;
+
+  if (mode === 'practice' || mode === 'flash') {
+    timeLimitSec = null;
+  } else if (mode === 'speed-training') {
+    questionCount = Math.max(5, Math.round(level.questionCount * 0.6));
+    timeLimitSec = Math.max(60, Math.round(level.defaultTimeLimitSec * 0.5));
+  } else if (mode === 'mental-arithmetic') {
+    questionCount = Math.max(5, Math.round(level.questionCount * 0.5));
+    timeLimitSec = null;
+  }
+  // timed-test and random-challenge keep the level's own count and time.
+
+  questionCount = resolveQuestionCount(practice, questionCount);
+  if (timeLimitSec !== null) {
+    timeLimitSec = resolveTimeLimitSec(practice, timeLimitSec);
+  }
+  return { questionCount, timeLimitSec };
 }
