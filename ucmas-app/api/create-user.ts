@@ -1,5 +1,5 @@
 // Vercel serverless function (Node runtime), admin-only.
-import { requireAdmin, generatePlaceholderEmail } from './_admin';
+import { requireAdmin, generatePlaceholderEmail } from './_admin.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
