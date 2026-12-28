@@ -1,5 +1,5 @@
 // Vercel serverless function (Node runtime), admin-only.
-import { requireAdmin } from './_admin';
+import { requireAdmin } from './_admin.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
