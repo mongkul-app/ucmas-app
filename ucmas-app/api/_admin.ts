@@ -39,14 +39,42 @@ export async function requireAdmin(req: any) {
 }
 
 /**
- * Members don't need a real email — admins only set a name + password.
- * We still need *some* unique email for Supabase Auth internally, so we
- * generate one from the name plus a short random suffix. It's never shown
- * to the member; they sign in with the "Login ID" the admin gives them,
- * which is this same generated value.
+ * Members don't need a real email — admins only set a name + password, and
+ * members sign in by typing that name. Supabase Auth still needs an
+ * email-shaped identifier, so the name is turned into a fixed, private one.
+ *
+ * IMPORTANT: this is a copy of loginNameToEmail in src/lib/loginId.ts (the
+ * serverless functions can't import from src/). Both must stay identical.
  */
-export function generatePlaceholderEmail(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 20) || 'member';
-  const suffix = Math.random().toString(36).slice(2, 8);
-  return `${slug}-${suffix}@members.ucmas.local`;
+const MEMBER_EMAIL_DOMAIN = 'members.ucmas.local';
+const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567'; // lowercase RFC 4648, no padding
+
+function normalizeLoginName(name: string): string {
+  return name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
+
+function encodeBase32(bytes: Uint8Array): string {
+  let out = '';
+  let buffer = 0;
+  let bits = 0;
+  for (const byte of bytes) {
+    buffer = (buffer << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32[(buffer >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    buffer &= (1 << bits) - 1;
+  }
+  if (bits > 0) out += BASE32[(buffer << (5 - bits)) & 31];
+  return out;
+}
+
+export function loginNameToEmail(name: string): string {
+  const bytes = new TextEncoder().encode(normalizeLoginName(name));
+  return `u${encodeBase32(bytes)}@${MEMBER_EMAIL_DOMAIN}`;
+}
+
+// Email names longer than this are rejected by mail systems, so longer
+// login names can't be used (about 12 Khmer letters or 38 Latin letters).
+export const MAX_EMAIL_NAME_LENGTH = 64;
