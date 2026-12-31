@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Calculator, Mail, Lock, Loader2, Eye, EyeOff, Send } from 'lucide-react';
+import { Calculator, User, Lock, Loader2, Eye, EyeOff, Send } from 'lucide-react';
 import { useAuth, signInWithEmail, signInWithGoogle } from '../hooks/useAuth';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
+import { toLoginEmail } from '../lib/loginId';
 
 // Google sign-in isn't enabled in Supabase yet — flip this back to true once
 // the Google provider is configured (Authentication -> Providers -> Google).
@@ -42,7 +43,8 @@ export default function Login() {
     setError(null);
     setSubmitting(true);
     try {
-      await signInWithEmail(email, password);
+      // Members type just their name; admins can still use a real email.
+      await signInWithEmail(toLoginEmail(email), password);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     } finally {
@@ -93,11 +95,15 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="relative">
-              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="email"
+                type="text"
                 required
-                placeholder="Email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="username"
+                placeholder="Name or email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-navy-700 dark:bg-navy-800 pl-9 pr-3 py-2.5 text-sm"
